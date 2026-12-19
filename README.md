@@ -17,7 +17,7 @@ Production-tested, **zero-custom-node** ComfyUI workflows for **MiniMax H3 Refer
 
 This repository ships **two companion workflows** tailored for both consumer local GPUs and high-VRAM cloud GPUs:
 
-1. **12GB Consumer Edition (`RTX 3060 12GB`)** — Pruned INT8 UNET + INT8 Video VAE + 8-step Turbo LoRA for fast local `1280×720`, `4.0s (97f)` multi-reference generation.
+1. **12GB Consumer Edition (`RTX 3060 12GB`)** — Pruned INT8 UNET + INT8 Video VAE + 8-step Turbo LoRA for local `1280×720` multi-reference generation. See the single-reference benchmark below.
 2. **High-VRAM Flagship Edition (`A100 80GB / Colab G4 96GB`)** — Full BF16 (or unpruned INT8) UNET + FP16 Video VAE + `ref_image_size="max"` for native `1344×768`, `10.1s (243f)` cinema renders with a built-in **8-step Draft / 24-step Master dual-mode switch**.
 
 ---
@@ -33,13 +33,19 @@ This repository ships **two companion workflows** tailored for both consumer loc
 | **Text / Vision Encoder** | `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` | `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` |
 | **Video VAE** | `minimax_h3_video_vae_int8_convrot.safetensors` | `minimax_h3_video_vae_fp16.safetensors` *(anti-banding)* |
 | **Audio VAE** | `minimax_h3_audio_vae_fp32.safetensors` | `minimax_h3_audio_vae_fp32.safetensors` |
-| **Resolution & Duration** | `1280×720` · `97f` (4.0s) / `65f` (2.7s) @ 24fps | `1344×768` · `243f` (10.12s) @ 24fps |
+| **Resolution & Duration** | `1280×720` @ 24fps · input `length`: `97` / `65` (not output frames) | `1344×768` · `243f` (10.12s) @ 24fps |
 | **Reference Precision** | `ref_image_size = "match"` | `ref_image_size = "max"` *(up to 2048px detail retention)* |
 | **Turbo 8-Step LoRA** | Enabled (`1.0`) · 8 steps | Dual-mode switch (`0.0` = 24-step master / `1.0` = 8-step draft) |
 | **SigmaShift (V / A)** | `12.0 / 3.0` | `11.0 / 3.0` |
 | **Sampler / CFG** | `res_multistep` · `simple` · `CFG = 1.0` (`ConditioningZeroOut`) | `res_multistep` · `simple` · `CFG = 1.0` (`ConditioningZeroOut`) |
 
 ---
+
+## RTX 3060 12GB single-reference benchmark
+
+720p / 24 fps / 8 steps: **10m 45s** in one cold run, **11,619 MiB** sampled whole-GPU peak, no OOM. Input `length=97` yielded **107 frames / 4.458 s** with stereo audio. Only one reference slot was tested.
+
+[Benchmark log, sample clip and reproduction files](benchmarks/rtx3060-1ref/README.md)
 
 ## Pipeline Architecture
 
