@@ -87,6 +87,17 @@ mkdir -p \
   "${MODELS_DIR}/vae" \
   "${MODELS_DIR}/loras"
 
+CURRENT_STAGE=""
+cleanup_current_stage() {
+  if [[ -n "${CURRENT_STAGE}" ]]; then
+    rm -rf -- "${CURRENT_STAGE}"
+    CURRENT_STAGE=""
+  fi
+}
+trap cleanup_current_stage EXIT
+trap 'cleanup_current_stage; exit 130' INT
+trap 'cleanup_current_stage; exit 143' TERM
+
 download_weight() {
   local subdir="$1"
   local filename="$2"
@@ -98,21 +109,37 @@ download_weight() {
     return 0
   fi
 
+  local stage source
+  stage="$(mktemp -d "${target_dir}/.h3-download.XXXXXXXX")"
+  CURRENT_STAGE="${stage}"
+
   echo "[DOWN] ${subdir}/${filename} <- ${HF_REPO}"
   # Comfy-Org repos usually place weights under split_files/<subdir>/<file>; fall back to <subdir>/<file> if needed.
-  if ! "${HF_CMD[@]}" "${HF_REPO}" "split_files/${subdir}/${filename}" --local-dir "${target_dir}"; then
+  source="${stage}/split_files/${subdir}/${filename}"
+  if ! "${HF_CMD[@]}" "${HF_REPO}" "split_files/${subdir}/${filename}" --local-dir "${stage}"; then
     echo "[INFO] Retrying without split_files/ prefix..."
-    "${HF_CMD[@]}" "${HF_REPO}" "${subdir}/${filename}" --local-dir "${target_dir}"
+    source="${stage}/${subdir}/${filename}"
+    "${HF_CMD[@]}" "${HF_REPO}" "${subdir}/${filename}" --local-dir "${stage}"
   fi
 
-  # Flatten nested split_files/<subdir>/ or <subdir>/ into ComfyUI/models/<subdir>/
-  find "${target_dir}" -mindepth 2 -type f -name "${filename}" -exec mv -n {} "${target_file}" \;
-  rm -rf "${target_dir}/split_files" "${target_dir}/${subdir}" 2>/dev/null || true
+  if [[ ! -f "${source}" ]]; then
+    echo "[ERROR] Downloaded file missing: ${source}" >&2
+    exit 1
+  fi
 
+  if [[ -f "${target_file}" ]]; then
+    echo "[SKIP] Already exists: ${target_file}"
+    cleanup_current_stage
+    return 0
+  fi
+
+  mv -n -- "${source}" "${target_file}"
   if [[ ! -f "${target_file}" ]]; then
     echo "[ERROR] Download finished but target file missing: ${target_file}" >&2
     exit 1
   fi
+
+  cleanup_current_stage
   echo "[OK]   Saved: ${target_file}"
 }
 

@@ -35,9 +35,10 @@ if (Get-Command "hf" -ErrorAction SilentlyContinue) {
     exit 1
 }
 
-$ModelsDir = Join-Path $ComfyUIDir "models"
+$BaseLocation = (Get-Location -PSProvider FileSystem).ProviderPath
+$ModelsDir = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($BaseLocation, $ComfyUIDir, "models"))
 foreach ($sub in @("diffusion_models", "text_encoders", "vae", "loras")) {
-    New-Item -ItemType Directory -Force -Path (Join-Path $ModelsDir $sub) | Out-Null
+    [System.IO.Directory]::CreateDirectory([System.IO.Path]::Combine($ModelsDir, $sub)) | Out-Null
 }
 
 function Download-Weight {
@@ -46,41 +47,71 @@ function Download-Weight {
         [string]$Filename
     )
 
-    $TargetDir = Join-Path $ModelsDir $Subdir
-    $TargetFile = Join-Path $TargetDir $Filename
+    $TargetDir = [System.IO.Path]::Combine($ModelsDir, $Subdir)
+    $TargetFile = [System.IO.Path]::Combine($TargetDir, $Filename)
 
-    if (Test-Path $TargetFile) {
+    if (Test-Path -LiteralPath $TargetFile -PathType Leaf) {
         Write-Host "[SKIP] Already exists: $TargetFile" -ForegroundColor DarkGray
         return
     }
 
-    Write-Host "[DOWN] $Subdir/$Filename <- $Repo" -ForegroundColor Cyan
-    & $HfBin download $Repo "split_files/$Subdir/$Filename" --local-dir $TargetDir
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host "[INFO] Retrying without split_files/ prefix..." -ForegroundColor Yellow
-        & $HfBin download $Repo "$Subdir/$Filename" --local-dir $TargetDir
-        if ($LASTEXITCODE -ne 0) {
-            throw "Failed to download $Subdir/$Filename from $Repo"
+    $Stage = [System.IO.Path]::Combine($TargetDir, ".h3-download." + [guid]::NewGuid().ToString("N").Substring(0, 8))
+    if (Test-Path -LiteralPath $Stage) {
+        throw "Staging directory already exists: $Stage"
+    }
+    [System.IO.Directory]::CreateDirectory($Stage) | Out-Null
+
+    try {
+        Write-Host "[DOWN] $Subdir/$Filename <- $Repo" -ForegroundColor Cyan
+
+        # Temporarily relax ErrorActionPreference around native CLI calls so stderr output in
+        # Windows PowerShell 5.1 does not abort before we can inspect $LASTEXITCODE and retry.
+        $Relative = "split_files/$Subdir/$Filename"
+        $Source = [System.IO.Path]::Combine($Stage, "split_files", $Subdir, $Filename)
+        $PrevErrorAction = $ErrorActionPreference
+        $ErrorActionPreference = "Continue"
+        try {
+            $global:LASTEXITCODE = 0
+            & $HfBin download $Repo $Relative --local-dir $Stage
+            $ExitCode = $LASTEXITCODE
+        } finally {
+            $ErrorActionPreference = $PrevErrorAction
+        }
+
+        if ($ExitCode -ne 0) {
+            Write-Host "[INFO] Retrying without split_files/ prefix..." -ForegroundColor Yellow
+            $Relative = "$Subdir/$Filename"
+            $Source = [System.IO.Path]::Combine($Stage, $Subdir, $Filename)
+            $PrevErrorAction = $ErrorActionPreference
+            $ErrorActionPreference = "Continue"
+            try {
+                $global:LASTEXITCODE = 0
+                & $HfBin download $Repo $Relative --local-dir $Stage
+                $ExitCode = $LASTEXITCODE
+            } finally {
+                $ErrorActionPreference = $PrevErrorAction
+            }
+            if ($ExitCode -ne 0) {
+                throw "Failed to download $Subdir/$Filename from $Repo (exit code: $ExitCode)"
+            }
+        }
+
+        if (-not (Test-Path -LiteralPath $Source -PathType Leaf)) {
+            throw "Downloaded file missing: $Source"
+        }
+
+        if (Test-Path -LiteralPath $TargetFile -PathType Leaf) {
+            Write-Host "[SKIP] Already exists: $TargetFile" -ForegroundColor DarkGray
+            return
+        }
+
+        [System.IO.File]::Move($Source, $TargetFile)
+        Write-Host "[OK]   Saved: $TargetFile" -ForegroundColor Green
+    } finally {
+        if (Test-Path -LiteralPath $Stage) {
+            Remove-Item -LiteralPath $Stage -Recurse -Force -ErrorAction SilentlyContinue
         }
     }
-
-    # Flatten nested directories into ComfyUI\models\<Subdir>\
-    $Found = Get-ChildItem -Path $TargetDir -Recurse -File -Filter $Filename | Where-Object { $_.FullName -ne (Resolve-Path $TargetDir).Path + "\" + $Filename }
-    foreach ($f in $Found) {
-        Move-Item -Path $f.FullName -Destination $TargetFile -Force
-    }
-
-    foreach ($cleanup in @("split_files", $Subdir)) {
-        $CleanupPath = Join-Path $TargetDir $cleanup
-        if (Test-Path $CleanupPath) {
-            Remove-Item -Path $CleanupPath -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-
-    if (-not (Test-Path $TargetFile)) {
-        throw "Download finished but file not found: $TargetFile"
-    }
-    Write-Host "[OK]   Saved: $TargetFile" -ForegroundColor Green
 }
 
 Write-Host "============================================================"
