@@ -20,27 +20,30 @@
 
 ### `flagship-int8` 与 `flagship-bf16` 如何选择？
 
-- **高性价比 / 快速启动（`flagship-int8`，总下载 ~53 GB，推荐）**：
+- **高性价比 / 快速启动（`flagship-int8`，总下载 ~53 GB，Colab Notebook 默认方案）**：
   - 使用完整未裁剪 `minimax_h3_ref2va_int8_convrot.safetensors`（~31.7 GB）+ FP16 视频 VAE + Qwen3-VL NVFP4 + 音频 VAE + Turbo LoRA。
-  - 下载耗时比 BF16 减少近一半，显著节省 Colab 部署阶段的 CU 消耗。在旗舰版工作流中将 Node 1 (`UNETLoader`) 选为 `minimax_h3_ref2va_int8_convrot.safetensors` 即可。
-- **极限无损精度（`flagship-bf16`，总下载 ~88 GB，工作流默认配置）**：
-  - 使用满血 `minimax_h3_ref2va_bf16.safetensors`（~66.3 GB），适合 G4 96GB / A100 80GB 且 `/content` 可用磁盘 `>= 150 GB` 的精修场景。
+  - 下载耗时比 BF16 减少近一半，兼容 A100 40GB / 80GB 与 G4 96GB。**使用 Colab Notebook 时，Cell 3 会在下载后自动把预置旗舰工作流的 Node 1 (`UNETLoader`) 同步为 `minimax_h3_ref2va_int8_convrot.safetensors`**，开箱即可直接运行（若采用下文第三节手动命令行部署，按 Step 3 同步 Node 1 即可）。
+- **极限无损精度（`flagship-bf16`，总下载 ~88 GB，原始 JSON 工作流默认配置）**：
+  - 使用满血 `minimax_h3_ref2va_bf16.safetensors`（~66.3 GB），适合 G4 96GB / A100 80GB 且 `/content` 可用磁盘 `>= 150 GB` 的精修场景；在 Notebook 的 Cell 3 下拉切换为 `flagship-bf16` 即可自动下载并同步为 BF16。
 
 ---
 
-## 二、两阶段省 Compute Units 生产工作法（强烈推荐）
+## 二、两阶段省 Compute Units 工作法（先快测提示词 → 再精修成片）
 
-`1344×768` + `243 帧` + `24 步` 算力消耗较高，强烈建议利用旗舰工作流内置的双档开关分两阶段出片：
+`1344×768` + `243 帧` + `24 步` 算力消耗较高，建议利用旗舰工作流内置的双档开关先低成本验证提示词与参考图组合，再渲染 24 步成片：
 
-1. **第 1 阶段：8 步快速抽卡（选种子）**
+1. **第 1 阶段：8 步 Turbo 快测（验证提示词与多图绑定）**
    - **Node 5 (`LoraLoader`)**：`strength_model = 1.0`，`strength_clip = 0.0`
    - **Node 12 (`KSampler`)**：`steps = 8`，`cfg = 1.0`
-   - 快速测试 2–3 个随机种子，验证角色一致性、服化道细节、运镜走向和口型节奏。
-2. **第 2 阶段：24 步旗舰精修（出终版）**
-   - 在 **Node 12** 中锁定最佳 `seed`（将 `control_after_generate` 设为 `fixed`）。
-   - **Node 5 (`LoraLoader`)**：将 `strength_model` 改回 `0.0`（关闭 Turbo LoRA）。
-   - **Node 12 (`KSampler`)**：将 `steps` 设为 `24`，保持 `cfg = 1.0`。
+   - 快速试跑 2–3 条草稿，验证 `<Picture 1>`~`<Picture 6>` 绑定是否准确、角色一致度、镜头节奏与台词长度是否合适。
+2. **第 2 阶段：24 步旗舰精修（出终版母版）**
+   - 确认提示词与参考图组合无误后，将 **Node 5 (`LoraLoader`)** 改回 `strength_model = 0.0`、`strength_clip = 0.0`（关闭 Turbo LoRA）。
+   - 将 **Node 12 (`KSampler`)** 设为 `steps = 24`，保持 `cfg = 1.0`。
    - 渲染最终 10.1 秒电影级成片。
+
+> **关于随机种子（`seed`）的两点关键注意：**
+> - **跨模式复用 `seed` 不保证 1:1 同画面**：关闭 8 步 Turbo 蒸馏 LoRA 并将步数改为 `24` 会明显改变去噪轨迹，**复用第 1 阶段的 `seed` 通常会产生不同的构图、动作或口型节奏**；切入第 2 阶段后仍建议按需要试 1–2 个 seed 选优。
+> - **同配置下如何真正锁定 / 复现 Seed**：Node 12 默认 `control_after_generate = randomize`（每次点击运行后输入框会自动跳成下一个新随机数）。若要在**完全相同的模型、LoRA 强度和步数**下复现某次生成或微调 Prompt 做 A/B 对比，请从 ComfyUI 队列历史（History）或已输出 MP4 的元数据中取回当次实际 seed，填入 Node 12 并将 `control_after_generate` 改为 `fixed`。
 
 ---
 
@@ -80,6 +83,9 @@ bash /content/minimax-h3-comfyui-workflows/scripts/download_models.sh \
 ```bash
 mkdir -p /content/ComfyUI/user/default/workflows
 cp /content/minimax-h3-comfyui-workflows/workflows/*.json /content/ComfyUI/user/default/workflows/
+
+# 如果 Step 2 下载的是 --preset flagship-int8，顺手将副本中旗舰工作流的 Node 1 同步为 int8（若下载了 flagship-bf16 请跳过此行）：
+python3 -c 'import json; p="/content/ComfyUI/user/default/workflows/minimax_h3_r2v_a100_g4_flagship.json"; d=json.load(open(p)); [n["widgets_values"].__setitem__(0,"minimax_h3_ref2va_int8_convrot.safetensors") for n in d["nodes"] if n.get("id")==1 and n.get("type")=="UNETLoader"]; json.dump(d,open(p,"w"),ensure_ascii=False,indent=2)'
 ```
 
 ### Step 4：按显存自适应启动 ComfyUI
