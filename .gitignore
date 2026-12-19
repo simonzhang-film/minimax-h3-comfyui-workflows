@@ -1,0 +1,28 @@
+# macOS
+.DS_Store
+._*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# ComfyUI local runtime & media
+models/
+input/
+output/
+temp/
+*.safetensors
+*.ckpt
+*.pt
+*.mp4
+*.mov
+*.wav
+*.png
+*.jpg
+*.jpeg
+*.webp
+
+# Keep example assets if added intentionally in docs/assets
+!docs/assets/**

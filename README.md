@@ -1,0 +1,194 @@
+# MiniMax H3 Ref2VA · ComfyUI Multi-Reference Workflows
+
+<p align="center">
+  <a href="https://colab.research.google.com/github/simonzhang-film/minimax-h3-comfyui-workflows/blob/main/notebooks/MiniMax_H3_ComfyUI_Colab_Flagship.ipynb">
+    <img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab" />
+  </a>
+  <img src="https://img.shields.io/badge/ComfyUI-100%25%20Native%20Nodes-2ea44f" alt="100% Native ComfyUI" />
+  <img src="https://img.shields.io/badge/Model-MiniMax%20H3%20Ref2VA-6f42c1" alt="MiniMax H3 Ref2VA" />
+  <img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License" />
+</p>
+
+<p align="center">
+  <strong>English</strong> | <a href="./README_ZH.md">简体中文</a>
+</p>
+
+Production-tested, **zero-custom-node** ComfyUI workflows for **MiniMax H3 Reference-to-Video & Audio (Ref2VA)** — supporting **up to 6 simultaneous reference image slots (`<Picture 1>`–`<Picture 6>`)** with synchronized **24fps cinema video + native stereo audio / lip-synced dialogue**.
+
+This repository ships **two companion workflows** tailored for both consumer local GPUs and high-VRAM cloud GPUs:
+
+1. **12GB Consumer Edition (`RTX 3060 12GB`)** — Pruned INT8 UNET + INT8 Video VAE + 8-step Turbo LoRA for fast local `1280×720`, `4.0s (97f)` multi-reference generation.
+2. **High-VRAM Flagship Edition (`A100 80GB / Colab G4 96GB`)** — Full BF16 (or unpruned INT8) UNET + FP16 Video VAE + `ref_image_size="max"` for native `1344×768`, `10.1s (243f)` cinema renders with a built-in **8-step Draft / 24-step Master dual-mode switch**.
+
+---
+
+## Workflow Comparison
+
+| Feature | 12GB Local Edition ([JSON](./workflows/minimax_h3_r2v_rtx3060_12gb_multiref.json)) | High-VRAM Flagship ([JSON](./workflows/minimax_h3_r2v_a100_g4_flagship.json)) |
+| :--- | :--- | :--- |
+| **Target Hardware** | RTX 3060 12GB / 12–16GB Consumer GPUs | Colab G4 (96GB) / A100 80GB / H100 *(A100 40GB w/ INT8)* |
+| **Custom Nodes Required** | **None (100% Native ComfyUI)** | **None (100% Native ComfyUI)** |
+| **Reference Slots** | 6 (`<Picture 1>` – `<Picture 6>`) | 6 (`<Picture 1>` – `<Picture 6>`) |
+| **Diffusion UNET** | `minimax_h3_ref2va_pruned_int8_convrot.safetensors` (`fp8_e4m3fn`) | `minimax_h3_ref2va_bf16.safetensors` *(or unpruned `int8_convrot`)* |
+| **Text / Vision Encoder** | `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` | `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` |
+| **Video VAE** | `minimax_h3_video_vae_int8_convrot.safetensors` | `minimax_h3_video_vae_fp16.safetensors` *(anti-banding)* |
+| **Audio VAE** | `minimax_h3_audio_vae_fp32.safetensors` | `minimax_h3_audio_vae_fp32.safetensors` |
+| **Resolution & Duration** | `1280×720` · `97f` (4.0s) / `65f` (2.7s) @ 24fps | `1344×768` · `243f` (10.12s) @ 24fps |
+| **Reference Precision** | `ref_image_size = "match"` | `ref_image_size = "max"` *(up to 2048px detail retention)* |
+| **Turbo 8-Step LoRA** | Enabled (`1.0`) · 8 steps | Dual-mode switch (`0.0` = 24-step master / `1.0` = 8-step draft) |
+| **SigmaShift (V / A)** | `12.0 / 3.0` | `11.0 / 3.0` |
+| **Sampler / CFG** | `res_multistep` · `simple` · `CFG = 1.0` (`ConditioningZeroOut`) | `res_multistep` · `simple` · `CFG = 1.0` (`ConditioningZeroOut`) |
+
+---
+
+## Pipeline Architecture
+
+```mermaid
+flowchart LR
+    subgraph G1["① Model Loaders"]
+        UNET["UNETLoader<br/>MiniMax H3 Ref2VA"] --> LORA["LoraLoader<br/>Turbo 8-Step Switch"]
+        CLIP["CLIPLoader<br/>Qwen3-VL 32B NVFP4"] --> LORA
+        LORA --> SHIFT["MiniMaxH3SigmaShift<br/>Video / Audio Shift"]
+        VVAE["VAELoader<br/>Video VAE"]
+        AVAE["VAELoader<br/>Audio VAE FP32"]
+    end
+
+    subgraph G2["② 6-Slot Reference Images"]
+        R1["LoadImage 1 → &lt;Picture 1&gt;"]
+        R2["LoadImage 2 → &lt;Picture 2&gt;"]
+        R3["LoadImage 3 → &lt;Picture 3&gt;"]
+        R4["LoadImage 4 → &lt;Picture 4&gt;"]
+        R5["LoadImage 5 → &lt;Picture 5&gt;"]
+        R6["LoadImage 6 → &lt;Picture 6&gt;"]
+    end
+
+    subgraph G3["③ Conditioning"]
+        R2V["MiniMaxH3ReferenceToVideo<br/>Prompt + 6 Refs + AV Latent"]
+        ZERO["ConditioningZeroOut<br/>CFG=1.0 Fast Path"]
+        R2V --> ZERO
+    end
+
+    subgraph G4["④ Sampling & AV Split"]
+        KS["KSampler<br/>res_multistep / simple"]
+        SEP["LTXVSeparateAVLatent"]
+        KS --> SEP
+    end
+
+    subgraph G5["⑤ Decode & Save"]
+        VD["VAEDecode"]
+        AD["VAEDecodeAudio"]
+        CV["CreateVideo (24fps)"]
+        SV["SaveVideo (MP4)"]
+        VD --> CV
+        AD --> CV
+        CV --> SV
+    end
+
+    LORA --> R2V
+    VVAE --> R2V
+    AVAE --> R2V
+    R1 & R2 & R3 & R4 & R5 & R6 --> R2V
+    SHIFT --> KS
+    R2V --> KS
+    ZERO --> KS
+    SEP --> VD
+    SEP --> AD
+    VVAE --> VD
+    AVAE --> AD
+```
+
+---
+
+## Required Model Weights (`Comfy-Org/MiniMax-H3`)
+
+All weights come directly from the official Hugging Face repository: **[Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3)**.
+
+| Component | Filename | Target ComfyUI Folder | 12GB | Flagship |
+| :--- | :--- | :--- | :---: | :---: |
+| **UNET (12GB Pruned INT8)** | `minimax_h3_ref2va_pruned_int8_convrot.safetensors` (~19.5 GB) | `models/diffusion_models/` | Required | — |
+| **UNET (Unpruned INT8)** | `minimax_h3_ref2va_int8_convrot.safetensors` (~31.7 GB) | `models/diffusion_models/` | — | Optional (fast Colab / 40GB) |
+| **UNET (Full BF16)** | `minimax_h3_ref2va_bf16.safetensors` (~66.3 GB) | `models/diffusion_models/` | — | Default (80GB / 96GB) |
+| **Text / Vision Encoder** | `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` (~14.6 GB) | `models/text_encoders/` | Required | Required |
+| **Video VAE (INT8)** | `minimax_h3_video_vae_int8_convrot.safetensors` | `models/vae/` | Required | — |
+| **Video VAE (FP16)** | `minimax_h3_video_vae_fp16.safetensors` | `models/vae/` | — | Required |
+| **Audio VAE (FP32)** | `minimax_h3_audio_vae_fp32.safetensors` (~0.56 GB) | `models/vae/` | Required | Required |
+| **Turbo 8-Step LoRA** | `minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors` (~1.82 GB) | `models/loras/` | Required | Recommended (Stage 1 Draft) |
+
+---
+
+## Quick Start
+
+### Option A — Local Setup (RTX 3060 12GB / Local GPU)
+
+1. **Update ComfyUI to the latest version** (no custom nodes needed; make sure `av` and `imageio-ffmpeg` are installed).
+2. **Download the model weights** using the included script:
+
+   **Windows (PowerShell):**
+   ```powershell
+   pip install -U "huggingface_hub[cli,hf_transfer]"
+   .\scripts\download_models.ps1 -Preset 12gb -ComfyUIDir "C:\ComfyUI" -Fast
+   ```
+
+   **Linux / macOS:**
+   ```bash
+   pip install -U "huggingface_hub[cli,hf_transfer]"
+   bash ./scripts/download_models.sh --preset 12gb --comfyui-dir /path/to/ComfyUI --fast
+   ```
+
+3. **Drag and drop** [`workflows/minimax_h3_r2v_rtx3060_12gb_multiref.json`](./workflows/minimax_h3_r2v_rtx3060_12gb_multiref.json) into ComfyUI.
+4. Upload your reference images into **Nodes 7, 8, 9, 31, 32, 33** (Mute `Ctrl+M` or disconnect unused slots if using fewer than 6 references), edit the prompt in **Node 10**, and click **Queue Prompt**.
+
+### Option B — One-Click Google Colab (G4 96GB / A100 80GB / A100 40GB)
+
+Click the badge below to launch ComfyUI with auto-VRAM `--highvram` detection, automatic model downloads, and both workflows pre-installed:
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/simonzhang-film/minimax-h3-comfyui-workflows/blob/main/notebooks/MiniMax_H3_ComfyUI_Colab_Flagship.ipynb)
+
+Or follow the full CLI & cost-optimization walkthrough in **[docs/colab_guide.md](./docs/colab_guide.md)**.
+
+---
+
+## Two-Stage Seed Workflow (Flagship Edition)
+
+Save up to **3× compute time** on 10-second `1344×768` renders:
+
+1. **Stage 1 — Fast Draft (8 Steps):** Set **Node 5 (`LoraLoader`)** `strength_model = 1.0` and **Node 12 (`KSampler`)** `steps = 8`, `cfg = 1.0`. Roll 2–3 seeds to verify composition, character likeness, and audio sync.
+2. **Stage 2 — Flagship Master (24 Steps):** Lock the winning `seed`, switch **Node 5** `strength_model = 0.0`, and set **Node 12** `steps = 24`, `cfg = 1.0` for the final master render.
+
+---
+
+## Documentation & Guides
+
+- **[6-Slot Multi-Reference Prompting Guide (EN)](./docs/prompt_guide.md)** | **[中文版](./docs/prompt_guide_zh.md)** — `<Picture 1>`–`<Picture 6>` mapping, 6-module cinema prompt template, frame-count specs, stereo audio/dialogue tips, and CFG caveats.
+- **[Google Colab G4 / A100 Guide (EN)](./docs/colab_guide.md)** | **[中文版](./docs/colab_guide_zh.md)** — GPU/VRAM matrix, `--highvram` thresholds, and CLI automation.
+- **[Model Downloader Scripts](./scripts/)** — Cross-platform Bash (`download_models.sh`) & PowerShell (`download_models.ps1`) downloaders with `--preset 12gb | flagship-int8 | flagship-bf16 | all`.
+
+---
+
+## Repository Structure
+
+```text
+minimax-h3-comfyui-workflows/
+├── workflows/
+│   ├── minimax_h3_r2v_rtx3060_12gb_multiref.json   # 12GB consumer GPU (720p, 4.0s, 8-step Turbo)
+│   └── minimax_h3_r2v_a100_g4_flagship.json        # High-VRAM flagship (1344x768, 10.1s, 24/8-step)
+├── scripts/
+│   ├── download_models.sh                          # Linux / macOS / Colab weight downloader
+│   └── download_models.ps1                         # Windows PowerShell weight downloader
+├── notebooks/
+│   └── MiniMax_H3_ComfyUI_Colab_Flagship.ipynb     # One-click Colab G4 / A100 launcher
+├── docs/
+│   ├── colab_guide.md                              # Colab deployment guide (EN)
+│   ├── colab_guide_zh.md                           # Colab deployment guide (ZH)
+│   ├── prompt_guide.md                             # 6-slot multi-ref prompting guide (EN)
+│   └── prompt_guide_zh.md                          # 6-slot multi-ref prompting guide (ZH)
+├── README.md
+├── README_ZH.md
+└── LICENSE
+```
+
+---
+
+## License
+
+Released under the [MIT License](./LICENSE). Model weights are subject to the upstream licenses of **MiniMax H3** and **Comfy-Org/MiniMax-H3**.
