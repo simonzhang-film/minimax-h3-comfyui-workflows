@@ -17,7 +17,7 @@
 
 本仓库同时提供**面向 12GB 消费级显卡**与**面向云端大显存旗舰**的完整对照双版本：
 
-1. **RTX 3060 12GB 轻量消费级版**：裁剪版 INT8 底模 + INT8 视频 VAE + 8 步 Turbo LoRA，在 12GB 本地显卡上稳出 `1280×720`、`4.0 秒 (97f)` 多图参考音画成片。
+1. **RTX 3060 12GB 轻量消费级版**：裁剪版 INT8 底模 + INT8 视频 VAE + 8 步 Turbo LoRA，用于本地生成 `1280×720` 多图参考音画；单图实测见下。
 2. **A100 80GB / Colab G4 96GB 旗舰版**：满血 BF16（或完整未裁剪 INT8）底模 + FP16 无损防色带视频 VAE + `ref_image_size="max"`，原生直出 `1344×768`、`10.1 秒 (243f)` 电影级长镜头，内置 **8 步快抽 / 24 步精修双档切换开关**。
 
 ---
@@ -33,13 +33,19 @@
 | **多模态编码器** | `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` | `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` |
 | **视频 VAE** | `minimax_h3_video_vae_int8_convrot.safetensors` | `minimax_h3_video_vae_fp16.safetensors` *（暗场防色带）* |
 | **音频 VAE** | `minimax_h3_audio_vae_fp32.safetensors` | `minimax_h3_audio_vae_fp32.safetensors` |
-| **分辨率与时长** | `1280×720` · `97f` (4.0s) / `65f` (2.7s) @ 24fps | `1344×768` · `243f` (10.12s) @ 24fps |
+| **分辨率与时长** | `1280×720` @ 24fps · `length` 而非输出帧数：`97` / `65` | `1344×768` · `243f` (10.12s) @ 24fps |
 | **参考图精度** | `ref_image_size = "match"` | `ref_image_size = "max"` *（最高 2048px 细节贯通）* |
 | **Turbo 8-Step LoRA** | 默认开启（`1.0`）· 8 步直出 | 双档开关（`0.0`=24步精修 / `1.0`=8步快速抽卡） |
 | **SigmaShift (视频/音频)** | `12.0 / 3.0` | `11.0 / 3.0` |
 | **采样器 / CFG** | `res_multistep` · `simple` · `CFG = 1.0` (`ConditioningZeroOut`) | `res_multistep` · `simple` · `CFG = 1.0` (`ConditioningZeroOut`) |
 
 ---
+
+## RTX 3060 12GB 单图实测
+
+720p / 24 fps / 8 步，单次冷加载 **10 分 45 秒**，整卡采样峰值 **11,619 MiB**，无显存溢出。输入 `length=97`，实际输出 **107 帧 / 4.458 秒**，带立体声音轨。本次只测试了 1 个参考槽位。
+
+[实测记录、样片及复现文件](benchmarks/rtx3060-1ref/README.md)
 
 ## 节点拓扑结构
 
