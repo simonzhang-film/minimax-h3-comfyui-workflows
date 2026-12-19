@@ -20,27 +20,30 @@ This guide covers running the **MiniMax H3 Ref2VA Flagship Workflow** (`1344×76
 
 ### Choosing Between `flagship-bf16` and `flagship-int8` on Colab
 
-- **Fastest Startup & Best CU Efficiency (`flagship-int8`, ~53 GB download)**:
+- **Fastest Startup & Best CU Efficiency (`flagship-int8`, ~53 GB download — Colab Notebook default)**:
   - Uses unpruned `minimax_h3_ref2va_int8_convrot.safetensors` (~31.7 GB) + FP16 Video VAE + Qwen3-VL NVFP4 + Audio VAE + Turbo LoRA.
-  - Downloads roughly twice as fast as BF16, saving Colab Compute Units during setup. Swap Node 1 (`UNETLoader`) in the flagship JSON to `minimax_h3_ref2va_int8_convrot.safetensors`.
-- **Maximum Precision (`flagship-bf16`, ~88 GB download — workflow default)**:
-  - Uses full `minimax_h3_ref2va_bf16.safetensors` (~66.3 GB) for A100 80GB / G4 96GB when disk space (`>= 150 GB` free in `/content`) and setup time allow.
+  - Downloads roughly twice as fast as BF16 and works on A100 40GB, A100 80GB, and G4 96GB. **In the Colab Notebook, Cell 3 automatically updates the pre-loaded `minimax_h3_r2v_a100_g4_flagship.json` Node 1 (`UNETLoader`) to `minimax_h3_ref2va_int8_convrot.safetensors`** so it runs immediately without manual edits. (If deploying manually via Section 3 CLI below, update Node 1 as shown in Step 3.)
+- **Maximum Precision (`flagship-bf16`, ~88 GB download — raw JSON workflow default)**:
+  - Uses full `minimax_h3_ref2va_bf16.safetensors` (~66.3 GB) for A100 80GB / G4 96GB when disk space (`>= 150 GB` free in `/content`) and setup time allow. Select `flagship-bf16` in Cell 3 of the Notebook to download and sync Node 1 to BF16.
 
 ---
 
-## 2. Two-Stage CU-Saving Workflow (Highly Recommended)
+## 2. Two-Stage CU-Saving Workflow (Prompt Check → Master Render)
 
-Generating 243 frames at `1344×768` with 24 steps is compute-intensive. Always use the built-in dual-mode switch in `minimax_h3_r2v_a100_g4_flagship.json`:
+Generating 243 frames at `1344×768` with 24 steps is compute-intensive. Use the built-in dual-mode switch in `minimax_h3_r2v_a100_g4_flagship.json` to iterate on your prompt and references cheaply first:
 
-1. **Stage 1 — Fast Seed Hunting (8-Step Turbo)**
+1. **Stage 1 — Fast Prompt & Reference Validation (8-Step Turbo)**
    - Set **Node 5 (`LoraLoader`)**: `strength_model = 1.0`, `strength_clip = 0.0`
    - Set **Node 12 (`KSampler`)**: `steps = 8`, `cfg = 1.0`
-   - Test 2–3 seeds rapidly to lock in character consistency, camera motion, blocking, and lip-sync timing.
+   - Run 2–3 quick drafts to verify `<Picture 1>`–`<Picture 6>` bindings, character consistency, blocking, and dialogue pacing before paying 24-step compute cost.
 2. **Stage 2 — Flagship Master Render (24-Step Full Quality)**
-   - Fix `control_after_generate = fixed` on your winning seed in **Node 12**.
-   - Set **Node 5 (`LoraLoader`)**: `strength_model = 0.0`, `strength_clip = 0.0`
-   - Set **Node 12 (`KSampler`)**: `steps = 24`, `cfg = 1.0`
+   - Once the prompt and reference images are dialed in, set **Node 5 (`LoraLoader`)**: `strength_model = 0.0`, `strength_clip = 0.0`.
+   - Set **Node 12 (`KSampler`)**: `steps = 24`, `cfg = 1.0`.
    - Render the final 10.1-second cinema master.
+
+> **Seed Behavior Caveats (`randomize` vs `fixed`):**
+> - **Do not expect an identical shot when carrying a seed from Stage 1 to Stage 2:** Turning off the 8-step Turbo LoRA and switching from `8` to `24` steps changes the denoising trajectory. Reusing the same `seed` will usually change composition, timing, or motion — treat Stage 1 as prompt/reference validation and roll 1–2 seeds in Stage 2 if needed.
+> - **Locking a seed within the same mode:** Node 12 defaults to `control_after_generate = randomize` (the displayed number advances to a fresh random value after each queue). To reproduce a previous output or A/B-test minor edits under the **exact same model, LoRA strength, and steps**, copy the actual seed from ComfyUI's Queue History or the saved MP4 metadata back into Node 12 and set `control_after_generate = fixed`.
 
 ---
 
@@ -82,6 +85,10 @@ bash /content/minimax-h3-comfyui-workflows/scripts/download_models.sh \
 ```bash
 mkdir -p /content/ComfyUI/user/default/workflows
 cp /content/minimax-h3-comfyui-workflows/workflows/*.json /content/ComfyUI/user/default/workflows/
+
+# If you downloaded --preset flagship-int8 in Step 2, sync Node 1 (UNETLoader) in the copied flagship JSON
+# (skip this block if you downloaded --preset flagship-bf16):
+python3 -c 'import json; p="/content/ComfyUI/user/default/workflows/minimax_h3_r2v_a100_g4_flagship.json"; d=json.load(open(p)); [n["widgets_values"].__setitem__(0,"minimax_h3_ref2va_int8_convrot.safetensors") for n in d["nodes"] if n.get("id")==1 and n.get("type")=="UNETLoader"]; json.dump(d,open(p,"w"),ensure_ascii=False,indent=2)'
 ```
 
 ### Step 4: Auto-VRAM Launch

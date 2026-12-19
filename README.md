@@ -140,7 +140,7 @@ All weights come directly from the official Hugging Face repository: **[Comfy-Or
 
 ### Option B — One-Click Google Colab (G4 96GB / A100 80GB / A100 40GB)
 
-Click the badge below to launch ComfyUI with auto-VRAM `--highvram` detection, automatic model downloads, and both workflows pre-installed:
+Click the badge below to launch ComfyUI with auto-VRAM `--highvram` detection, automatic model downloads, and both workflows pre-installed. **By default, Cell 3 downloads `flagship-int8` (~53 GB) and automatically switches the pre-loaded flagship workflow's Node 1 (`UNETLoader`) to `minimax_h3_ref2va_int8_convrot.safetensors`** so it runs out of the box (select `flagship-bf16` in Cell 3 if you want full ~88 GB BF16 on 80GB/96GB GPUs):
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/simonzhang-film/minimax-h3-comfyui-workflows/blob/main/notebooks/MiniMax_H3_ComfyUI_Colab_Flagship.ipynb)
 
@@ -148,12 +148,16 @@ Or follow the full CLI & cost-optimization walkthrough in **[docs/colab_guide.md
 
 ---
 
-## Two-Stage Seed Workflow (Flagship Edition)
+## Two-Stage Draft-to-Master Workflow (Flagship Edition)
 
-Save up to **3× compute time** on 10-second `1344×768` renders:
+Validate your prompt and reference setup cheaply before spending 24-step compute on 10-second `1344×768` renders:
 
-1. **Stage 1 — Fast Draft (8 Steps):** Set **Node 5 (`LoraLoader`)** `strength_model = 1.0` and **Node 12 (`KSampler`)** `steps = 8`, `cfg = 1.0`. Roll 2–3 seeds to verify composition, character likeness, and audio sync.
-2. **Stage 2 — Flagship Master (24 Steps):** Lock the winning `seed`, switch **Node 5** `strength_model = 0.0`, and set **Node 12** `steps = 24`, `cfg = 1.0` for the final master render.
+1. **Stage 1 — Fast Prompt & Reference Check (8 Steps):** Set **Node 5 (`LoraLoader`)** `strength_model = 1.0` and **Node 12 (`KSampler`)** `steps = 8`, `cfg = 1.0`. Run 2–3 quick drafts to verify `<Picture 1>`–`<Picture 6>` bindings, character likeness, prompt pacing, and dialogue length.
+2. **Stage 2 — Flagship Master Render (24 Steps):** Once the prompt and reference images work well, switch **Node 5** `strength_model = 0.0` and **Node 12** `steps = 24`, `cfg = 1.0` for the final 10.1-second cinema master.
+
+> **Important Note on Seeds (`randomize` vs `fixed`):**
+> - **Seeds do not transfer 1:1 across 8-step Turbo LoRA and 24-step base runs:** Disabling the distilled Turbo LoRA and changing `steps` from `8` to `24` alters the denoising trajectory, so reusing a Stage 1 `seed` will **not** guarantee identical framing, motion, or lip-sync in Stage 2. Expect to roll 1–2 seeds in Stage 2 if needed.
+> - **Reproducing a specific clip:** Both workflows default to `control_after_generate = randomize` (the seed box updates to a new random number after each queue). To reproduce or A/B-test under the **same model, LoRA strength, and step count**, retrieve the actual seed used from ComfyUI's Queue History or the saved video metadata, enter it in **Node 12**, and switch `control_after_generate` to `fixed`.
 
 ---
 

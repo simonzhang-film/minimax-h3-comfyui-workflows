@@ -140,7 +140,7 @@ flowchart LR
 
 ### 方案 B：Google Colab 一键运行（G4 96GB / A100 80GB / A100 40GB）
 
-点击下方按钮即可一键打开配套 Notebook，内置显存自适应（`>=75GB` 自动开启 `--highvram`）、极速权重下载与预置双工作流：
+点击下方按钮即可一键打开配套 Notebook，内置显存自适应（`>=75GB` 自动开启 `--highvram`）、极速权重下载与预置双工作流。**Notebook Cell 3 默认下载 `flagship-int8`（~53 GB）并自动将预置旗舰工作流的 Node 1 (`UNETLoader`) 同步为 `minimax_h3_ref2va_int8_convrot.safetensors`**，开箱即可直接运行（80GB/96GB 显卡如需满血 BF16，可在 Cell 3 下拉切为 `flagship-bf16`）：
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/simonzhang-film/minimax-h3-comfyui-workflows/blob/main/notebooks/MiniMax_H3_ComfyUI_Colab_Flagship.ipynb)
 
@@ -148,12 +148,16 @@ flowchart LR
 
 ---
 
-## 旗舰版两阶段省算力出片法
+## 旗舰版两阶段出片工作法（8 步快测 → 24 步精修）
 
-在 `1344×768` + `243 帧`（10.1 秒）规格下，建议按两阶段出片，可节省约 **2/3 试错算力**：
+在 `1344×768` + `243 帧`（10.1 秒）规格下，建议先低成本验证提示词与参考图组合，再切回 24 步精出成片：
 
-1. **第 1 阶段（8 步快速抽卡选种子）**：将 **Node 5 (`LoraLoader`)** `strength_model = 1.0`，**Node 12 (`KSampler`)** `steps = 8`、`cfg = 1.0`。快速测 2–3 个种子确认角色还原度、调度与口型。
-2. **第 2 阶段（24 步旗舰精修终版）**：固定最佳 `seed`，将 **Node 5** 改回 `strength_model = 0.0`，**Node 12** 改回 `steps = 24`、`cfg = 1.0`，精出 10 秒电影母版。
+1. **第 1 阶段（8 步 Turbo 快测）**：将 **Node 5 (`LoraLoader`)** 设为 `strength_model = 1.0`，**Node 12 (`KSampler`)** 设为 `steps = 8`、`cfg = 1.0`。快速出 2–3 条草稿验证 `<Picture 1>`~`<Picture 6>` 槽位绑定、角色还原度、镜头节奏与台词时长。
+2. **第 2 阶段（24 步旗舰精修）**：确认提示词与参考图组合无误后，将 **Node 5** 改回 `strength_model = 0.0`、**Node 12** 改回 `steps = 24`、`cfg = 1.0`，渲染最终 10.1 秒电影母版。
+
+> **关于随机种子（`seed`）的两点重要说明：**
+> - **8 步 Turbo 与 24 步原版之间不保证同种子同画面**：关闭蒸馏加速 LoRA 并将步数从 `8` 改为 `24` 会改变去噪轨迹，**复用第 1 阶段的 `seed` 不能保证 1:1 复现相同的构图、动作或口型**；切到 24 步精修后，通常仍需按需要抽 1–2 个 seed 选优。
+> - **如何复现某次成片**：两条工作流默认 `control_after_generate = randomize`（每次点击运行后输入框会自动跳成下一个随机数）。如需在**相同的模型、LoRA 强度与步数**下复现某条视频或做提示词 A/B 对比，请先从 ComfyUI 队列历史（History）或已保存 MP4 的元数据中取回当次实际使用的 seed，填回 **Node 12** 并将 `control_after_generate` 设为 `fixed`。
 
 ---
 
