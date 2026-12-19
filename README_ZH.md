@@ -172,6 +172,19 @@ flowchart LR
 - **[6 槽位多图参考提示词编写指南（中文）](./docs/prompt_guide_zh.md)** | **[English](./docs/prompt_guide.md)** — `<Picture 1>`~`<Picture 6>` 绑定语法、6 模块电影感 Prompt 模板、帧数规范、原生立体声/对白技巧与 CFG 避坑说明。
 - **[Google Colab G4 / A100 部署指南（中文）](./docs/colab_guide_zh.md)** | **[English](./docs/colab_guide.md)** — 显卡对比表、显存策略与命令行部署方案。
 - **[跨平台模型下载脚本](./scripts/)** — 提供 Bash（`download_models.sh`）和 Windows PowerShell（`download_models.ps1`），支持 `--preset 12gb | flagship-int8 | flagship-bf16 | all`。
+- **[配套 Agent Skill（`skills/minimax-h3-comfyui`）](./skills/minimax-h3-comfyui/SKILL.md)** — 跨工具开源 Skill（兼容 `npx skills add simonzhang-film/minimax-h3-comfyui-workflows`、Antigravity、Claude Code 与 Codex），内置零依赖 Python 辅助脚本，覆盖显卡/预设选型、`<Picture 1>`~`<Picture 6>` 提示词校验、无损 UI/API 工作流副本生成、ComfyUI API 跑图与显存采样，以及 `ffprobe` 音视频验收。
+
+---
+
+## 配套 Agent Skill
+
+可通过开源 Agent Skills CLI 一键安装到你的 AI 编程助手中，自动完成预设选型、提示词槽位校验、无损工作流改写、API 驱动与 `ffprobe` 成片核验：
+
+```bash
+npx skills add simonzhang-film/minimax-h3-comfyui-workflows
+```
+
+也可直接将 [`skills/minimax-h3-comfyui/`](./skills/minimax-h3-comfyui/) 复制到对应工具的 skills 目录（如 `.agents/skills/`、`.claude/skills/` 或 `~/.gemini/config/skills/`）。
 
 ---
 
