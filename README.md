@@ -172,6 +172,19 @@ Validate your prompt and reference setup cheaply before spending 24-step compute
 - **[6-Slot Multi-Reference Prompting Guide (EN)](./docs/prompt_guide.md)** | **[中文版](./docs/prompt_guide_zh.md)** — `<Picture 1>`–`<Picture 6>` mapping, 6-module cinema prompt template, frame-count specs, stereo audio/dialogue tips, and CFG caveats.
 - **[Google Colab G4 / A100 Guide (EN)](./docs/colab_guide.md)** | **[中文版](./docs/colab_guide_zh.md)** — GPU/VRAM matrix, `--highvram` thresholds, and CLI automation.
 - **[Model Downloader Scripts](./scripts/)** — Cross-platform Bash (`download_models.sh`) & PowerShell (`download_models.ps1`) downloaders with `--preset 12gb | flagship-int8 | flagship-bf16 | all`.
+- **[Companion Agent Skill (`skills/minimax-h3-comfyui`)](./skills/minimax-h3-comfyui/SKILL.md)** — Cross-agent skill (compatible with `npx skills add simonzhang-film/minimax-h3-comfyui-workflows`, Antigravity, Claude Code, and Codex) with zero-dependency Python helpers for preset selection, `<Picture 1>`–`<Picture 6>` prompt validation, non-destructive UI/API workflow generation, ComfyUI API execution + VRAM sampling, and `ffprobe` audio-video verification.
+
+---
+
+## Companion Agent Skill
+
+Install the bundled skill into your coding agent to automate preset checks, prompt validation, non-destructive workflow generation, ComfyUI API runs, and `ffprobe` output verification:
+
+```bash
+npx skills add simonzhang-film/minimax-h3-comfyui-workflows
+```
+
+Or copy [`skills/minimax-h3-comfyui/`](./skills/minimax-h3-comfyui/) directly into your agent's skills directory (for example `.agents/skills/`, `.claude/skills/`, or `~/.gemini/config/skills/`).
 
 ---
 
@@ -182,6 +195,10 @@ minimax-h3-comfyui-workflows/
 ├── workflows/
 │   ├── minimax_h3_r2v_rtx3060_12gb_multiref.json   # 12GB consumer GPU (720p, 4.0s, 8-step Turbo)
 │   └── minimax_h3_r2v_a100_g4_flagship.json        # High-VRAM flagship (1344x768, 10.1s, 24/8-step)
+├── skills/
+│   └── minimax-h3-comfyui/                         # Open Agent Skill (SKILL.md + references + stdlib scripts)
+├── benchmarks/
+│   └── rtx3060-1ref/                               # Verified RTX 3060 12GB single-reference benchmark & clip
 ├── scripts/
 │   ├── download_models.sh                          # Linux / macOS / Colab weight downloader
 │   └── download_models.ps1                         # Windows PowerShell weight downloader
