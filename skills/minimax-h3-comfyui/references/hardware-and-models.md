@@ -8,10 +8,10 @@ Complete setup reference for **MiniMax H3 Ref2VA** in native ComfyUI (`Comfy-Org
 
 | Target Hardware | Recommended Preset | Workflow File | UNET & Video VAE | Launch Flags | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **RTX 3060 12GB / 12–16 GB local GPU** | `12gb` (~37 GB) | `workflows/minimax_h3_r2v_rtx3060_12gb_multiref.json` | Pruned INT8 (`fp8_e4m3fn`) + INT8 Video VAE | Default *(or `--lowvram` if background apps use VRAM)* | Verified single-ref 720p/8-step cold run: `10m 45s`, `11,619 / 12,288 MiB` peak, no OOM. Keep `ref_image_size="match"` and `length <= 97`. |
+| **RTX 3060 12GB / 12–16 GB local GPU** | `12gb` (~39.3 GB) | `workflows/minimax_h3_r2v_rtx3060_12gb_multiref.json` | Pruned INT8 (`fp8_e4m3fn`) + INT8 Video VAE | Default *(or `--lowvram` if background apps use VRAM)* | Verified single-ref 720p/8-step cold run: `10m 45s`, `11,619 / 12,288 MiB` peak, no OOM. Recommend `>= 32 GB` system RAM, `ref_image_size="match"`, and `length <= 97`. |
 | **24 GB consumer GPU (3090 / 4090)** | `12gb` or `flagship-int8` | 12GB edition for fast 720p; Flagship w/ INT8 for shorter clips | Pruned INT8 or Unpruned INT8 + FP16 Video VAE | Default (dynamic offload) | Avoid `243` frames + `max` + BF16 on 24 GB; test `length=97` or `161` first. |
-| **A100 40GB (Colab / Cloud)** | `flagship-int8` (~53 GB) | `workflows/minimax_h3_r2v_a100_g4_flagship.json` *(Node 1 -> `int8_convrot`)* | Unpruned INT8 (`default`) + FP16 Video VAE | **Default — do NOT pass `--highvram`** | Dynamic CPU-GPU offload handles `1344×768` / `243f` / `max`. |
-| **A100 80GB / Colab G4 96GB / H100** | `flagship-int8` (~53 GB, fastest startup) or `flagship-bf16` (~88 GB, max precision) | `workflows/minimax_h3_r2v_a100_g4_flagship.json` | Unpruned INT8 or Full BF16 + FP16 Video VAE | **`--highvram`** *(safe when VRAM `>= 75,000 MiB`)* | Full BF16 needs `>= 150 GB` free disk in `/content` during download/staging. |
+| **A100 40GB (Colab / Cloud)** | `flagship-int8` (~53.9 GB) | `workflows/minimax_h3_r2v_a100_g4_flagship.json` *(Node 1 -> `int8_convrot`)* | Unpruned INT8 (`default`) + FP16 Video VAE | **Default — do NOT pass `--highvram`** | Dynamic CPU-GPU offload handles `1344×768` / `243f` / `max`. |
+| **A100 80GB / Colab G4 96GB / H100** | `flagship-int8` (~53.9 GB, fastest startup) or `flagship-bf16` (~88.5 GB, max precision) | `workflows/minimax_h3_r2v_a100_g4_flagship.json` | Unpruned INT8 or Full BF16 + FP16 Video VAE | **`--highvram`** *(safe when VRAM `>= 75,000 MiB`)* | Run-verified by author on Google Colab G4 (96GB) *(no timed/VRAM log archived)*. Full BF16 needs `>= 150 GB` free disk in `/content` during download/staging. |
 
 ---
 
@@ -25,8 +25,8 @@ Source: `https://huggingface.co/Comfy-Org/MiniMax-H3`
 | **UNET (Unpruned INT8)** | `minimax_h3_ref2va_int8_convrot.safetensors` | `models/diffusion_models/` | ~31.7 GB | — | Yes | — |
 | **UNET (Full BF16)** | `minimax_h3_ref2va_bf16.safetensors` | `models/diffusion_models/` | ~66.3 GB | — | — | Yes |
 | **Text / Vision Encoder** | `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` | `models/text_encoders/` | ~14.6 GB | Yes | Yes | Yes |
-| **Video VAE (INT8)** | `minimax_h3_video_vae_int8_convrot.safetensors` | `models/vae/` | ~0.5 GB | Yes | — | — |
-| **Video VAE (FP16)** | `minimax_h3_video_vae_fp16.safetensors` | `models/vae/` | ~0.5 GB | — | Yes | Yes |
+| **Video VAE (INT8)** | `minimax_h3_video_vae_int8_convrot.safetensors` | `models/vae/` | ~2.81 GB | Yes | — | — |
+| **Video VAE (FP16)** | `minimax_h3_video_vae_fp16.safetensors` | `models/vae/` | ~5.21 GB | — | Yes | Yes |
 | **Audio VAE (FP32)** | `minimax_h3_audio_vae_fp32.safetensors` | `models/vae/` | ~0.56 GB | Yes | Yes | Yes |
 | **Turbo 8-Step LoRA** | `minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors` | `models/loras/` | ~1.82 GB | Yes | Yes | Yes |
 

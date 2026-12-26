@@ -17,7 +17,7 @@ Each `LoadImage` node maps strictly by index to an inline `<Picture N>` tag insi
 | **Node 32** | `ref_images.ref_image_4` | `<Picture 5>` | Surface material / weather / texture anchor |
 | **Node 33** | `ref_images.ref_image_5` | `<Picture 6>` | Micro detail / costume accent / emotional focus |
 
-> **Using fewer than 6 images?** You do **not** need to fill all 6 slots. Simply **Mute (`Ctrl+M`)** or disconnect unused `LoadImage` nodes (e.g., Nodes 31–33) and only reference the active `<Picture N>` tags in your prompt.
+> **Using fewer than 6 images?** You do **not** need to fill all 6 slots. Pack active images **contiguously starting from Node 7 (`<Picture 1>`)** so `<Picture N>` tags stay aligned, replace the template placeholder filenames (`ref_01_character_a.png`–`ref_06_micro_detail.png`), **Mute (`Ctrl+M`)** or disconnect all unused `LoadImage` nodes (e.g., Nodes 31–33), and only reference the active `<Picture N>` tags in your prompt.
 > **Never rename** the `ref_images.ref_image_0`–`5` sockets on Node 10.
 
 ---
@@ -60,16 +60,16 @@ Specify environmental ambience, foley actions tied to visible motion (footsteps,
 - **`"match"` (12GB RTX 3060 default)**: Resizes reference encodings to match the output resolution (`1280×720`). Keeps VRAM comfortably under 12 GB with fast attention computation.
 - **`"max"` (A100 / Colab G4 Flagship default)**: Preserves up to **2048px** short-edge reference detail across denoising steps — dramatically improves hands, clothing textures, small props, and facial fidelity at `1344×768`.
 
-### Recommended Frame Counts (`24 fps`)
+### Recommended Frame Counts (`24 fps`) & `17k+5` Grid Alignment
 
-Always align frame counts cleanly for MiniMax H3 temporal encoding:
+Native ComfyUI `MiniMaxH3ReferenceToVideo` nodes round requested input `length` values upward to the **`17k+5`** temporal frame grid. Always verify final output frame counts and durations with `ffprobe`:
 
-| Duration | Frames (`length`) | Best Use Case | Recommended Workflow |
-| :---: | :---: | :--- | :--- |
-| **2.7s** | `65` | Fast cuts, reaction close-ups, quick seed checks | RTX 3060 12GB |
-| **4.0s** | `97` | Standard narrative shots, short dialogue lines | RTX 3060 12GB |
-| **6.7s** | `161` | Medium action beats on 24GB–40GB GPUs | Mid/High VRAM |
-| **10.1s** | `243` | Long continuous cinema takes, multi-beat blocking | A100 80GB / Colab G4 96GB |
+| Input `length` | `17k+5` Output Frames / Duration (`24 fps`) | Nominal Duration | Best Use Case | Recommended Workflow |
+| :---: | :---: | :---: | :--- | :--- |
+| `65` | `73f` (`3.04s`) | ~2.7s | Fast cuts, reaction close-ups, quick seed checks | RTX 3060 12GB |
+| `97` | `107f` (`4.46s`, *verified on ComfyUI `0.46.3`*) | ~4.0s | Standard narrative shots, short dialogue lines | RTX 3060 12GB |
+| `161` | `175f` (`7.29s`) | ~6.7s | Medium action beats on 24GB–40GB GPUs | Mid/High VRAM |
+| `243` | `243f` (`10.125s`, *exact grid match*) | ~10.1s | Long continuous cinema takes, multi-beat blocking | A100 80GB / Colab G4 96GB |
 
 ### `CFG = 1.0` & `ConditioningZeroOut`
 

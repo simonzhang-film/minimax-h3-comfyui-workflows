@@ -55,9 +55,9 @@ Read [references/hardware-and-models.md](./references/hardware-and-models.md) fo
 
 | Hardware | Preset | Workflow JSON | Resolution / `length` / Mode |
 | :--- | :--- | :--- | :--- |
-| **12–16 GB local GPU** (e.g. RTX 3060 12GB) | `12gb` (~37 GB) | `workflows/minimax_h3_r2v_rtx3060_12gb_multiref.json` | `1280×720`, `length=97` (or `65`), `match`, 8-step Turbo (`1.0`) |
-| **A100 40GB / fast Colab G4** | `flagship-int8` (~53 GB) | `workflows/minimax_h3_r2v_a100_g4_flagship.json` *(Node 1 -> `int8_convrot`)* | `1344×768`, `length=243`, `max`, 8-step draft / 24-step master |
-| **A100 80GB / Colab G4 96GB / H100** | `flagship-bf16` (~88 GB) | `workflows/minimax_h3_r2v_a100_g4_flagship.json` *(default BF16)* | `1344×768`, `length=243`, `max`, 8-step draft / 24-step master |
+| **12–16 GB local GPU** (e.g. RTX 3060 12GB) | `12gb` (~39.3 GB) | `workflows/minimax_h3_r2v_rtx3060_12gb_multiref.json` | `1280×720`, `length=97` (or `65`), `match`, 8-step Turbo (`1.0`) |
+| **A100 40GB / fast Colab G4** | `flagship-int8` (~53.9 GB) | `workflows/minimax_h3_r2v_a100_g4_flagship.json` *(Node 1 -> `int8_convrot`)* | `1344×768`, `length=243`, `max`, 8-step draft / 24-step master |
+| **A100 80GB / Colab G4 96GB / H100** | `flagship-bf16` (~88.5 GB) | `workflows/minimax_h3_r2v_a100_g4_flagship.json` *(default BF16)* | `1344×768`, `length=243`, `max`, 8-step draft / 24-step master |
 
 Key setup rules:
 - Use the repository's isolated-staging downloaders (`scripts/download_models.sh` on Linux/macOS/Colab or `scripts/download_models.ps1` on Windows); they skip existing files and never wipe pre-existing directories.
